@@ -13,7 +13,8 @@ var espera := 0.0
 var morto := false
 var flash := 0.0
 var recarga := 0.0
-var mat: StandardMaterial3D = null
+var alvos: Array = []
+var mat_flash: StandardMaterial3D = null
 
 @onready var malha: MeshInstance3D = $Malha
 @onready var colisao: CollisionShape3D = $Colisao
@@ -21,8 +22,11 @@ var mat: StandardMaterial3D = null
 
 func _ready() -> void:
     add_to_group("bots")
-    Modelos.aplicar(malha, "personagens", 2, 1.8)
-    mat = malha.material_override
+    Modelos.aplicar(malha, "personagens_glb", 1, 1.8)
+    mat_flash = StandardMaterial3D.new()
+    mat_flash.albedo_color = Color(1, 1, 1, 1)
+    for m in malha.find_children("*", "MeshInstance3D", true, false):
+        alvos.append(m)
     _novo_destino()
 
 func _novo_destino() -> void:
@@ -49,11 +53,8 @@ func _physics_process(delta: float) -> void:
         move_and_slide()
         return
     flash = maxf(0.0, flash - delta)
-    if mat != null:
-        if flash > 0.0:
-            mat.albedo_color = Color(1, 1, 1, 1)
-        else:
-            mat.albedo_color = Color(0.85, 0.25, 0.2, 1)
+    for m in alvos:
+        (m as MeshInstance3D).material_override = mat_flash if flash > 0.0 else null
     if not is_on_floor():
         velocity.y -= GRAVIDADE * delta
     recarga = maxf(0.0, recarga - delta)

@@ -17,23 +17,31 @@ func listar(pasta: String, ext: String) -> PackedStringArray:
 func aplicar(mi: MeshInstance3D, pasta: String, indice: int, tamanho: float) -> void:
     if mi == null:
         return
-    var meshes := listar(pasta, ".obj")
-    if meshes.is_empty():
+    var nomes := listar(pasta, ".glb")
+    if nomes.is_empty():
         return
-    var m := load("res://assets/modelos/" + pasta + "/" + meshes[indice % meshes.size()])
-    if m == null:
+    var cena := load("res://assets/modelos/" + pasta + "/" + nomes[indice % nomes.size()]) as PackedScene
+    if cena == null:
         return
-    mi.mesh = m
-    var mat := StandardMaterial3D.new()
-    mat.cull_mode = 2
-    var texs := listar(pasta, ".png")
-    if not texs.is_empty():
-        var t := load("res://assets/modelos/" + pasta + "/" + texs[indice % texs.size()])
-        if t != null:
-            mat.albedo_texture = t
-    mi.material_override = mat
-    var bb := m.get_aabb().size
-    var h := maxf(bb.x, maxf(bb.y, bb.z))
-    if h > 0.001:
-        var s := tamanho / h
-        mi.scale = Vector3(s, s, s)
+    mi.mesh = null
+    for c in mi.get_children():
+        if c.name.begins_with("GLB_"):
+            c.queue_free()
+    var inst := cena.instantiate()
+    inst.name = "GLB_" + pasta
+    var aabb := AABB()
+    var primeira := true
+    for m in inst.find_children("*", "MeshInstance3D", true, false):
+        var m3 := m as MeshInstance3D
+        var a := m3.transform * m3.get_aabb()
+        if primeira:
+            aabb = a
+            primeira = false
+        else:
+            aabb = aabb.merge(a)
+    if not primeira:
+        var h := maxf(aabb.size.x, maxf(aabb.size.y, aabb.size.z))
+        if h > 0.001:
+            var s := tamanho / h
+            inst.scale = Vector3(s, s, s)
+    mi.add_child(inst)

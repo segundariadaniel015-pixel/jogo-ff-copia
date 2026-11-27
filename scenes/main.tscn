@@ -166,10 +166,6 @@ script = ExtResource("4")
 mesh = SubResource("FuselagemMesh")
 surface_material_override/0 = SubResource("AviaoMat")
 
-[node name="Asa" type="MeshInstance3D" parent="Aviao"]
-mesh = SubResource("AsaMesh")
-surface_material_override/0 = SubResource("AviaoMat")
-
 [node name="Zona" type="Node3D" parent="."]
 script = ExtResource("5")
 
