@@ -13,15 +13,16 @@ var espera := 0.0
 var morto := false
 var flash := 0.0
 var recarga := 0.0
+var mat: StandardMaterial3D = null
 
 @onready var malha: MeshInstance3D = $Malha
 @onready var colisao: CollisionShape3D = $Colisao
-@onready var mat: StandardMaterial3D = malha.material_override.duplicate()
 @onready var jogador: Node3D = get_tree().get_first_node_in_group("jogador")
 
 func _ready() -> void:
     add_to_group("bots")
-    malha.material_override = mat
+    Modelos.aplicar(malha, "personagens", 2, 1.8)
+    mat = malha.material_override
     _novo_destino()
 
 func _novo_destino() -> void:
@@ -48,10 +49,11 @@ func _physics_process(delta: float) -> void:
         move_and_slide()
         return
     flash = maxf(0.0, flash - delta)
-    if flash > 0.0:
-        mat.albedo_color = Color(1, 1, 1, 1)
-    else:
-        mat.albedo_color = Color(0.85, 0.25, 0.2, 1)
+    if mat != null:
+        if flash > 0.0:
+            mat.albedo_color = Color(1, 1, 1, 1)
+        else:
+            mat.albedo_color = Color(0.85, 0.25, 0.2, 1)
     if not is_on_floor():
         velocity.y -= GRAVIDADE * delta
     recarga = maxf(0.0, recarga - delta)
@@ -96,4 +98,3 @@ func _atirar() -> void:
     var alvo = resultado.collider
     if alvo is Node and alvo.is_in_group("jogador"):
         Controle.dano_player(DANO)
-        Controle.dano_flash = 0.25

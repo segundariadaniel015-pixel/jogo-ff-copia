@@ -19,6 +19,8 @@ var recarga_tiro := 0.0
 
 func _ready() -> void:
     add_to_group("jogador")
+    Modelos.aplicar($Malha, "personagens", 0, 1.8)
+    Modelos.aplicar($Malha/Arma, "armas", 0, 0.9)
 
 func _physics_process(delta: float) -> void:
     if Controle.vida <= 0 and Controle.estado == 0:
