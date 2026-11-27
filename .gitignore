@@ -2,3 +2,4 @@
 build/
 assets/sigmax/
 *.apk
+monitor_apk.sh

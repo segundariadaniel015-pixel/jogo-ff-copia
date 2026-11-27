@@ -49,7 +49,7 @@ func _input(event: InputEvent) -> void:
                 Controle.atirar = false
     elif event is InputEventScreenDrag:
         if event.index == joy_id:
-            var d := event.position - joy_base
+            var d = event.position - joy_base
             if d.length() > raio:
                 d = d.normalized() * raio
             joy_knob = joy_base + d
@@ -58,7 +58,7 @@ func _input(event: InputEvent) -> void:
             Controle.olhar += event.relative
 
 func _process(delta: float) -> void:
-    raio = min(size.x, size.y) * 0.13
+    raio = minf(size.x, size.y) * 0.13
     Controle.hit_marker = maxf(0.0, Controle.hit_marker - delta)
     Controle.dano_flash = maxf(0.0, Controle.dano_flash - delta)
     Controle.aviso_timer = maxf(0.0, Controle.aviso_timer - delta)
@@ -70,7 +70,7 @@ func _process(delta: float) -> void:
 
 func _contar_vivos() -> int:
     var n := 1
-    for b in get_tree().get_nodes_in_group("bots"):
+    for b: Node3D in get_tree().get_nodes_in_group("bots"):
         if b.get("morto") == false:
             n += 1
     return n
@@ -92,19 +92,19 @@ func _cardeal_aprox(rumo: float) -> String:
     return nomes[posmod(roundi(rumo / 45.0), 8)]
 
 func _desenhar_radar() -> void:
-    var r := min(size.x, size.y) * 0.16
+    var r := minf(size.x, size.y) * 0.16
     var centro := Vector2(16.0 + r, 16.0 + r)
     draw_circle(centro, r, Color(0.05, 0.2, 0.12, 0.75))
     draw_arc(centro, r, 0.0, TAU, 64, Color(1, 1, 1, 0.5), 2.0)
     draw_arc(centro, r * 0.55, 0.0, TAU, 48, Color(1, 1, 1, 0.12), 1.0)
     draw_string(fonte, Vector2(centro.x - 5.0, centro.y - r + 16.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.7))
     var escala := (r - 8.0) / 32.0
-    var jogador := get_tree().get_first_node_in_group("jogador")
+    var jogador: Node3D = get_tree().get_first_node_in_group("jogador")
     if jogador == null:
         return
     var rel_z := Controle.zona_centro - jogador.global_position
     draw_arc(centro + Vector2(rel_z.x, rel_z.z) * escala, Controle.zona_raio * escala, 0.0, TAU, 64, Color(1, 1, 1, 0.75), 2.0)
-    for b in get_tree().get_nodes_in_group("bots"):
+    for b: Node3D in get_tree().get_nodes_in_group("bots"):
         if b.get("morto") == true:
             continue
         var rel := b.global_position - jogador.global_position
