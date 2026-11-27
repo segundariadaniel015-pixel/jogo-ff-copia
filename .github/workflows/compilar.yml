@@ -1,0 +1,28 @@
+name: Compilar APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+      - name: Garantir keystore de debug
+        run: |
+          mkdir -p /root/.local/share/godot/keystores
+          [ -f /root/.local/share/godot/keystores/debug.keystore ] || keytool -genkeypair -keystore /root/.local/share/godot/keystores/debug.keystore -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Importar recursos
+        run: godot --headless --editor --quit || true
+      - name: Exportar APK
+        run: |
+          mkdir -p build
+          godot --headless --export-debug "Android" build/ff-lite.apk
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ff-lite-apk
+          path: build/ff-lite.apk
