@@ -7,7 +7,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container:
-      image: barichello/godot-ci:4.3
+      image: barichello/godot-ci:4.4
     env:
       HOME: /root
     steps:
@@ -16,14 +16,14 @@ jobs:
       - name: Preparar ambiente Godot
         run: |
           mkdir -p /root/.local/share/godot/export_templates /root/.config/godot /root/.local/share/godot/keystores
-          if [ ! -f /root/.local/share/godot/export_templates/4.3.stable/android_debug.apk ]; then
-            wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -O /tmp/templates.tpz
+          if [ ! -f /root/.local/share/godot/export_templates/4.4.stable/android_debug.apk ]; then
+            wget -q https://github.com/godotengine/godot/releases/download/4.4-stable/Godot_v4.4-stable_export_templates.tpz -O /tmp/templates.tpz
             unzip -q /tmp/templates.tpz -d /tmp/tpl
-            mv /tmp/tpl/templates /root/.local/share/godot/export_templates/4.3.stable
+            mv /tmp/tpl/templates /root/.local/share/godot/export_templates/4.4.stable
           fi
           [ -f /root/.local/share/godot/keystores/debug.keystore ] || keytool -genkeypair -keystore /root/.local/share/godot/keystores/debug.keystore -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           JAVA_DIR=$(dirname "$(dirname "$(readlink -f "$(command -v keytool)")")")
-          cat > /root/.config/godot/editor_settings-4.3.tres <<EOS
+          cat > /root/.config/godot/editor_settings-4.4.tres <<EOS
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/android_sdk_path = "/usr/lib/android-sdk"
@@ -37,7 +37,8 @@ jobs:
       - name: Exportar APK
         run: |
           mkdir -p build
-          godot --headless --export-debug "Android" build/ff-lite.apk
+          PRESET=$(grep -m1 '^name=' export_presets.cfg | cut -d'"' -f2)
+          godot --headless --export-debug "$PRESET" build/ff-lite.apk
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:

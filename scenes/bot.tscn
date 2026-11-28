@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/bot.gd" id="1"]
 
@@ -14,6 +14,9 @@ roughness = 0.9
 radius = 0.4
 height = 1.8
 
+[sub_resource type="BoxMesh" id="ParaMeshBot"]
+size = Vector3(1.2, 0.1, 1.2)
+
 [node name="Bot" type="CharacterBody3D"]
 script = ExtResource("1")
 
@@ -23,3 +26,12 @@ material_override = SubResource("BotMat")
 
 [node name="Colisao" type="CollisionShape3D" parent="."]
 shape = SubResource("BotShape")
+
+[node name="Paraquedas" type="Node3D" parent="."]
+
+[node name="Copa" type="MeshInstance3D" parent="Paraquedas"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+mesh = SubResource("ParaMeshBot")
+
+[node name="SomTiro" type="AudioStreamPlayer3D" parent="."]
+max_distance = 70.0

@@ -1,4 +1,5 @@
 extends Control
+# HUD — interface desenhada por código (FF Lite v2)
 
 var joy_id := -1
 var look_id := -1
@@ -6,6 +7,8 @@ var fire_id := -1
 var joy_base := Vector2.ZERO
 var joy_knob := Vector2.ZERO
 var raio := 90.0
+var estado_anterior := 0
+var pulso := 0.0
 
 @onready var fonte: Font = ThemeDB.fallback_font
 
@@ -16,9 +19,14 @@ func _centro_pulo() -> Vector2:
     return Vector2(size.x * 0.76, size.y * 0.86)
 
 func _rect_botao() -> Rect2:
-    return Rect2(size.x * 0.5 - 120.0, size.y * 0.56, 240.0, 44.0)
+    return Rect2(size.x * 0.5 - 120.0, size.y * 0.62, 240.0, 44.0)
 
 func _input(event: InputEvent) -> void:
+    if Controle.menu:
+        if event is InputEventScreenTouch and event.pressed:
+            Controle.menu = false
+            Sfx.play("loot", -8.0)
+        return
     if Controle.estado != 0:
         if event is InputEventScreenTouch and event.pressed and _rect_botao().has_point(event.position):
             Controle.reiniciar()
@@ -59,13 +67,25 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
     raio = minf(size.x, size.y) * 0.13
+    pulso += delta
     Controle.hit_marker = maxf(0.0, Controle.hit_marker - delta)
     Controle.dano_flash = maxf(0.0, Controle.dano_flash - delta)
     Controle.aviso_timer = maxf(0.0, Controle.aviso_timer - delta)
-    if Controle.estado == 0:
+    for i in range(Controle.feed.size()):
+        var e = Controle.feed[i]
+        e["tempo"] = maxf(0.0, e["tempo"] - delta)
+        if e["tempo"] <= 0.0:
+            Controle.feed.remove_at(i)
+            break
+    if Controle.estado == 0 and not Controle.menu:
         Controle.tempo_partida += delta
         if Controle.fase == 2 and Controle.vida > 0 and _contar_vivos() == 1:
             Controle.estado = 1
+    if estado_anterior == 0 and Controle.estado == 1:
+        Sfx.play("vitoria")
+    elif estado_anterior == 0 and Controle.estado == 2:
+        Sfx.play("derrota")
+    estado_anterior = Controle.estado
     queue_redraw()
 
 func _contar_vivos() -> int:
@@ -91,6 +111,23 @@ func _cardeal_aprox(rumo: float) -> String:
     var nomes: Array[String] = ["N", "NE", "L", "SE", "S", "SO", "O", "NO"]
     return nomes[posmod(roundi(rumo / 45.0), 8)]
 
+func _desenhar_menu() -> void:
+    draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.06, 0.09, 0.92))
+    var c := size * 0.5
+    draw_string(fonte, Vector2(c.x - 120.0, c.y - 110.0), "FF LITE", HORIZONTAL_ALIGNMENT_LEFT, -1, 84, Color(1, 0.85, 0.2, 1))
+    draw_string(fonte, Vector2(c.x - 130.0, c.y - 60.0), "BATTLE ROYALE · SOLO · 5 BOTS", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.75))
+    var alpha := 0.55 + 0.45 * sin(pulso * 3.0)
+    draw_string(fonte, Vector2(c.x - 150.0, c.y + 20.0), "TOQUE PARA COMEÇAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(0.4, 1, 0.6, alpha))
+    draw_string(fonte, Vector2(c.x - 170.0, c.y + 90.0), "Joystick esquerdo: mover · Arrasto: olhar", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
+    draw_string(fonte, Vector2(c.x - 170.0, c.y + 112.0), "ATIRAR: botão direito · PULAR: botão menor", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
+
+func _desenhar_feed() -> void:
+    var y := 62.0
+    for e in Controle.feed:
+        var alpha: float = minf(1.0, e["tempo"])
+        draw_string(fonte, Vector2(16.0, y), e["texto"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, alpha * 0.95))
+        y += 20.0
+
 func _desenhar_radar() -> void:
     var r := minf(size.x, size.y) * 0.16
     var centro := Vector2(16.0 + r, 16.0 + r)
@@ -98,7 +135,7 @@ func _desenhar_radar() -> void:
     draw_arc(centro, r, 0.0, TAU, 64, Color(1, 1, 1, 0.5), 2.0)
     draw_arc(centro, r * 0.55, 0.0, TAU, 48, Color(1, 1, 1, 0.12), 1.0)
     draw_string(fonte, Vector2(centro.x - 5.0, centro.y - r + 16.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.7))
-    var escala := (r - 8.0) / 32.0
+    var escala := (r - 8.0) / 65.0
     var jogador: Node3D = get_tree().get_first_node_in_group("jogador")
     if jogador == null:
         return
@@ -172,8 +209,8 @@ func _desenhar_painel() -> void:
     draw_rect(Rect2(12.0, py, 244.0, 66.0), Color(0, 0, 0, 0.45))
     draw_string(fonte, Vector2(20.0, py + 20.0), "RANQUEADA · SOLO", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.4, 1, 0.6, 1))
     var t := int(Controle.tempo_partida)
-    draw_string(fonte, Vector2(20.0, py + 40.0), "TEMPO  %02d:%02d" % [t / 60, t % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.9))
-    draw_string(fonte, Vector2(20.0, py + 59.0), "REGIÃO | ILHA DO FAROL", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.85, 0.3, 1))
+    draw_string(fonte, Vector2(20.0, py + 40.0), "TEMPO  %02d:%02d" % [floori(t / 60.0), t % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.9))
+    draw_string(fonte, Vector2(20.0, py + 59.0), "REGIÃO | ARQUIPÉLAGO VERDE", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.85, 0.3, 1))
 
 func _desenhar_fase() -> void:
     if Controle.fase == 0:
@@ -192,11 +229,14 @@ func _desenhar_fim() -> void:
     var cor := Color(1, 0.85, 0.2, 1) if Controle.estado == 1 else Color(1, 0.3, 0.25, 1)
     draw_string(fonte, Vector2(size.x * 0.5 - 110.0, size.y * 0.38), titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 64, cor)
     var t := int(Controle.tempo_partida)
-    draw_string(fonte, Vector2(size.x * 0.5 - 150.0, size.y * 0.38 + 52.0), "ABATES %02d   TEMPO %02d:%02d" % [Controle.abates, t / 60, t % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.9))
+    draw_string(fonte, Vector2(size.x * 0.5 - 150.0, size.y * 0.38 + 52.0), "ABATES %02d   TEMPO %02d:%02d" % [Controle.abates, floori(t / 60.0), t % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.9))
     draw_rect(_rect_botao(), Color(0.15, 0.6, 0.3, 0.95))
-    draw_string(fonte, Vector2(size.x * 0.5 - 92.0, size.y * 0.56 + 29.0), "JOGAR DE NOVO", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 1, 1, 1))
+    draw_string(fonte, Vector2(size.x * 0.5 - 92.0, size.y * 0.62 + 29.0), "JOGAR DE NOVO", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 1, 1, 1))
 
 func _draw() -> void:
+    if Controle.menu:
+        _desenhar_menu()
+        return
     var base := joy_base if joy_id != -1 else Vector2(size.x * 0.16, size.y * 0.78)
     var knob := joy_knob if joy_id != -1 else base
     draw_circle(base, raio, Color(1, 1, 1, 0.12))
@@ -230,6 +270,7 @@ func _draw() -> void:
     _desenhar_vida()
     _desenhar_painel()
     _desenhar_fase()
+    _desenhar_feed()
     if Controle.aviso_timer > 0.0:
         draw_string(fonte, Vector2(size.x * 0.5 - 70.0, size.y - 90.0), Controle.aviso, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 0.85, 0.3, minf(1.0, Controle.aviso_timer)))
     if Controle.dano_flash > 0.0:
