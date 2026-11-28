@@ -1,66 +1,124 @@
 extends Node
-# Autoload Controle — estado global da partida (FF Lite v2)
+## Estado global da partida (equivalente ao controle.gd antigo, ampliado).
 
-var menu := true                 # tela inicial antes da partida
-var movimento := Vector2.ZERO    # joystick esquerdo
-var olhar := Vector2.ZERO        # arrasto da câmera
+signal hud_mudou
+
+## Estados: 0 = jogando, 1 = vitoria, 2 = derrota, 3 = menu
+var estado := 3
+## Fases: 0 = aviao, 1 = queda, 2 = chao
+var fase := 0
+
+var vida := 100
+var escudo := 0
+var abates := 0
+var cam_yaw := 0.0
+var altitude := 0.0
+var paraquedas := false
+
+## Entradas do HUD -> entidades
+var movimento := Vector2.ZERO
+var olhar := Vector2.ZERO
 var pular := false
 var atirar := false
-var abates := 0
+var saltar := false
+var recarregar := false
+var trocar_arma := false
+var pegar := false
 var hit_marker := 0.0
-var vida := 200
-var escudo := 0
-var cam_yaw := 0.0
-var tempo_partida := 0.0
-var dano_flash := 0.0
-var estado := 0                  # 0 jogando, 1 vitória, 2 derrota
-var fase := 0                    # 0 avião, 1 queda, 2 chão
-var paraquedas := false
-var altitude := 60.0
-var zona_raio := 52.0
+var killfeed: Array[String] = []
+
+## Armas do jogador
+var armas_do_jogador: Array[String] = ["pistola"]
+var arma_atual := "pistola"
+var municoes := {"pistola": 12}
+var municoes_reserva := 60
+var recarregando := 0.0
+var skin := 0
+
+## Zona (preenchido por zona.gd)
+var zona_raio := 0.0
 var zona_centro := Vector3.ZERO
-var zona_timer := 25.0
-var zona_fechando := false
-var aviso := ""
-var aviso_timer := 0.0
-var feed: Array = []             # feed de abates [{"texto": String, "tempo": float}]
+var zona_avisando := false
+var zona_segundos := 0
+var fora_da_zona := false
+
+## Referencias
+var posicao_player := Vector3.ZERO
+var posicoes_bots: Array[Vector3] = []
+var vidas_bots: Array[int] = []
+
+func iniciar_partida() -> void:
+        estado = 0
+        fase = 0
+        vida = 100
+        escudo = 0
+        abates = 0
+        paraquedas = false
+        movimento = Vector2.ZERO
+        olhar = Vector2.ZERO
+        pular = false
+        atirar = false
+        saltar = false
+        recarregar = false
+        trocar_arma = false
+        pegar = false
+        hit_marker = 0.0
+        killfeed.clear()
+        posicoes_bots.clear()
+        vidas_bots.clear()
+        armas_do_jogador = ["pistola"]
+        arma_atual = "pistola"
+        municoes = {"pistola": Armas.LISTA["pistola"]["municao"]}
+        municoes_reserva = 60
+        recarregando = 0.0
+        fora_da_zona = false
 
 func dano_player(qtd: int) -> void:
-    if estado != 0 or vida <= 0:
-        return
-    var resto := qtd
-    if escudo > 0:
-        var absorve := mini(escudo, resto)
-        escudo -= absorve
-        resto -= absorve
-    vida = maxi(0, vida - resto)
-    dano_flash = 0.25
+        if estado != 0:
+                return
+        if escudo > 0:
+                var absorvido := mini(escudo, qtd)
+                escudo -= absorvido
+                qtd -= absorvido
+        vida -= qtd
+        hud_mudou.emit()
+        if vida <= 0:
+                vida = 0
+                estado = 2
 
-func feed_add(texto: String) -> void:
-    feed.append({"texto": texto, "tempo": 4.0})
-    if feed.size() > 4:
-        feed.pop_front()
+func curar(qtd: int) -> void:
+        vida = mini(100, vida + qtd)
+        hud_mudou.emit()
 
-func reiniciar() -> void:
-    menu = false
-    movimento = Vector2.ZERO
-    olhar = Vector2.ZERO
-    pular = false
-    atirar = false
-    abates = 0
-    hit_marker = 0.0
-    vida = 200
-    escudo = 0
-    tempo_partida = 0.0
-    dano_flash = 0.0
-    estado = 0
-    fase = 0
-    paraquedas = false
-    altitude = 60.0
-    zona_raio = 52.0
-    zona_centro = Vector3.ZERO
-    zona_timer = 25.0
-    zona_fechando = false
-    aviso = ""
-    aviso_timer = 0.0
-    feed = []
+func adicionar_escudo(qtd: int) -> void:
+        escudo = mini(50, escudo + qtd)
+        hud_mudou.emit()
+
+func trocar_arma_para(chave: String) -> bool:
+        if chave == arma_atual or not armas_do_jogador.has(chave):
+                return false
+        arma_atual = chave
+        recarregando = 0.0
+        hud_mudou.emit()
+        return true
+
+func add_arma(chave: String) -> bool:
+        if armas_do_jogador.size() >= 3:
+                return false
+        if not armas_do_jogador.has(chave):
+                armas_do_jogador.append(chave)
+                municoes[chave] = Armas.LISTA[chave]["municao"]
+                return true
+        municoes[chave] = mini(Armas.LISTA[chave]["municao"], municoes[chave] + 15)
+        return false
+
+func add_municao(qtd: int) -> void:
+        municoes_reserva = mini(120, municoes_reserva + qtd)
+        hud_mudou.emit()
+
+func registrar_abate(nome_bot: String) -> void:
+        abates += 1
+        killfeed.append("Voce abateu %s" % nome_bot)
+        if killfeed.size() > 4:
+                killfeed.pop_front()
+        hud_mudou.emit()

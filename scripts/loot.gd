@@ -1,33 +1,67 @@
 extends Area3D
-# Loot — caixas de vida/escudo (FF Lite v2)
+## Caixa de loot: medkit, escudo, munição ou arma.
 
-var tipo := 0
-var t := 0.0
-var y_base := 0.0
+var tipo := "medkit"    # medkit | escudo | municao | arma
+var chave_arma := ""
+var rotaciona := true
 
-@onready var malha: MeshInstance3D = $Malha
+@onready var malha: Node3D = $Malha
 
 func _ready() -> void:
-    tipo = randi() % 2
-    Modelos.aplicar(malha, "extras_glb", 0, 1.0)
-    y_base = position.y
-    body_entered.connect(_pegou)
+	add_to_group("loot")
+	montar_visual()
+
+func montar_visual() -> void:
+	if malha == null:
+		return
+	for c in malha.get_children():
+		c.queue_free()
+	if tipo == "arma":
+		var def: Dictionary = Armas.LISTA.get(chave_arma, Armas.LISTA["pistola"])
+		Modelos.aplicar_por_nome(malha, "armas", def["modelo"], float(def["tamanho"]))
+		malha.scale = Vector3.ONE * 2.2
+	elif tipo == "escudo":
+		var esc := MeshInstance3D.new()
+		var m := BoxMesh.new()
+		m.size = Vector3(0.45, 0.55, 0.18)
+		esc.mesh = m
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.25, 0.6, 0.95)
+		mat.roughness = 0.4
+		esc.material_override = mat
+		malha.add_child(esc)
+	elif tipo == "municao":
+		var cx := MeshInstance3D.new()
+		var m := BoxMesh.new()
+		m.size = Vector3(0.5, 0.28, 0.35)
+		cx.mesh = m
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.85, 0.65, 0.2)
+		cx.material_override = mat
+		malha.add_child(cx)
+	else:
+		var mk := MeshInstance3D.new()
+		var m := BoxMesh.new()
+		m.size = Vector3(0.42, 0.42, 0.42)
+		mk.mesh = m
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.9, 0.2, 0.25)
+		mk.material_override = mat
+		malha.add_child(mk)
 
 func _process(delta: float) -> void:
-    t += delta
-    malha.rotation.y = t * 1.5
-    position.y = y_base + sin(t * 2.2) * 0.08   # boia no ar, mais "BR"
+	if rotaciona:
+		malha.rotation.y += delta * 1.6
 
-func _pegou(corpo: Node3D) -> void:
-    if Controle.estado != 0 or Controle.fase < 2:
-        return
-    if corpo.is_in_group("jogador"):
-        if tipo == 0:
-            Controle.escudo = mini(100, Controle.escudo + 50)
-            Controle.aviso = "ESCUDO +50"   # v1 tinha "ESCOUDO" (typo)
-        else:
-            Controle.vida = mini(200, Controle.vida + 50)
-            Controle.aviso = "VIDA +50"
-        Controle.aviso_timer = 1.5
-        Sfx.play("loot", -2.0)
-        queue_free()
+func coletar(player: Node3D) -> void:
+	match tipo:
+		"medkit":
+			Controle.curar(50)
+		"escudo":
+			Controle.adicionar_escudo(50)
+		"municao":
+			Controle.add_municao(30)
+		"arma":
+			Controle.add_arma(chave_arma)
+			player.set("recarga_tiro", 0.0)
+	queue_free()
